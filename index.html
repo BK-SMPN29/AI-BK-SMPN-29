@@ -400,6 +400,11 @@ Gaya Bahasa & Pendekatan:
         // Live Voice API State
         let liveSessionPromise = null;
         let isVoiceActive = false;
+        let useFallbackVoiceMode = false;
+        let speechRecognition = null;
+        let fallbackVoiceHistory = [];
+        let fallbackAudioPlayer = null;
+        let isSpeakingFallback = false;
         let inputAudioContext = null;
         let outputAudioContext = null;
         let mediaStream = null;
@@ -780,6 +785,8 @@ Gaya Bahasa & Pendekatan:
             const centerIcon = document.getElementById('voice-center-icon');
             const transcriptText = document.getElementById('voice-transcript-text');
 
+            useFallbackVoiceMode = false;
+
             try {
                 statusText.textContent = "Menghubungkan mikrofon & ruang suara...";
                 statusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping";
@@ -797,7 +804,9 @@ Gaya Bahasa & Pendekatan:
 
                 // Setup AudioContexts
                 inputAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-                outputAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+                outputAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+                if (inputAudioContext.state === 'suspended') await inputAudioContext.resume();
+                if (outputAudioContext.state === 'suspended') await outputAudioContext.resume();
                 nextStartTime = 0;
 
                 // Setup Inline AudioWorklet
@@ -805,8 +814,8 @@ Gaya Bahasa & Pendekatan:
                     class RecorderProcessor extends AudioWorkletProcessor {
                         process(inputs) {
                             const input = inputs[0];
-                            if (input && input.length > 0) {
-                                this.port.postMessage(input[0]);
+                            if (input && input.length > 0 && input[0].length > 0) {
+                                this.port.postMessage(new Float32Array(input[0]));
                             }
                             return true;
                         }
@@ -821,10 +830,19 @@ Gaya Bahasa & Pendekatan:
                 const systemPrompt = currentRole === 'guru' ? GURU_BK_SYSTEM_PROMPT : SISWA_SYSTEM_PROMPT;
                 const voiceName = currentRole === 'guru' ? 'Kore' : 'Aoede';
 
+                let sessionOpened = false;
+                const connectionTimeout = setTimeout(() => {
+                    if (!sessionOpened && !useFallbackVoiceMode) {
+                        activateFallbackVoiceEngine();
+                    }
+                }, 5000);
+
                 liveSessionPromise = ai.live.connect({
                     model: 'gemini-3.1-flash-live-preview',
                     callbacks: {
                         onopen: () => {
+                            sessionOpened = true;
+                            clearTimeout(connectionTimeout);
                             isVoiceActive = true;
                             statusText.textContent = "Terhubung • Silakan mulai berbicara";
                             statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
@@ -846,11 +864,14 @@ Gaya Bahasa & Pendekatan:
                             audioWorkletNode = new AudioWorkletNode(inputAudioContext, 'recorder-processor');
 
                             audioWorkletNode.port.onmessage = (event) => {
+                                if (!isVoiceActive || useFallbackVoiceMode) return;
                                 const float32Data = event.data;
                                 const pcmBlob = createPcmBlob(float32Data);
                                 liveSessionPromise.then((session) => {
-                                    session.sendRealtimeInput({ audio: pcmBlob });
-                                });
+                                    try {
+                                        session.sendRealtimeInput({ audio: pcmBlob });
+                                    } catch (e) {}
+                                }).catch(() => {});
                             };
 
                             source.connect(audioWorkletNode);
@@ -858,24 +879,27 @@ Gaya Bahasa & Pendekatan:
                         },
                         onmessage: async (message) => {
                             // Handle Audio Output
-                            const base64Audio = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
-                            if (base64Audio && outputAudioContext) {
-                                nextStartTime = Math.max(nextStartTime, outputAudioContext.currentTime);
-                                const audioBuffer = await decodePcmAudioData(
-                                    decodeBase64(base64Audio),
-                                    outputAudioContext,
-                                    24000,
-                                    1
-                                );
-                                const source = outputAudioContext.createBufferSource();
-                                source.buffer = audioBuffer;
-                                source.connect(outputAudioContext.destination);
-                                source.addEventListener('ended', () => {
-                                    activeAudioSources.delete(source);
-                                });
-                                source.start(nextStartTime);
-                                nextStartTime += audioBuffer.duration;
-                                activeAudioSources.add(source);
+                            const parts = message.serverContent?.modelTurn?.parts || [];
+                            for (const part of parts) {
+                                const base64Audio = part?.inlineData?.data;
+                                if (base64Audio && outputAudioContext) {
+                                    nextStartTime = Math.max(nextStartTime, outputAudioContext.currentTime);
+                                    const audioBuffer = await decodePcmAudioData(
+                                        decodeBase64(base64Audio),
+                                        outputAudioContext,
+                                        24000,
+                                        1
+                                    );
+                                    const source = outputAudioContext.createBufferSource();
+                                    source.buffer = audioBuffer;
+                                    source.connect(outputAudioContext.destination);
+                                    source.addEventListener('ended', () => {
+                                        activeAudioSources.delete(source);
+                                    });
+                                    source.start(nextStartTime);
+                                    nextStartTime += audioBuffer.duration;
+                                    activeAudioSources.add(source);
+                                }
                             }
 
                             // Handle Interruption
@@ -888,11 +912,11 @@ Gaya Bahasa & Pendekatan:
                             }
 
                             // Handle Transcriptions
-                            if (message.serverContent?.inputTranscription) {
+                            if (message.serverContent?.inputTranscription?.text) {
                                 currentInputTranscript += message.serverContent.inputTranscription.text;
                                 updateTranscriptUI();
                             }
-                            if (message.serverContent?.outputTranscription) {
+                            if (message.serverContent?.outputTranscription?.text) {
                                 currentOutputTranscript += message.serverContent.outputTranscription.text;
                                 updateTranscriptUI();
                             }
@@ -902,11 +926,16 @@ Gaya Bahasa & Pendekatan:
                             }
                         },
                         onerror: (err) => {
-                            stopVoiceSession(false);
-                            showModal("Koneksi Suara Terputus", "Terjadi gangguan koneksi pada sesi suara. Silakan coba lagi atau gunakan mode Chat Teks.", true);
+                            clearTimeout(connectionTimeout);
+                            if (!useFallbackVoiceMode) {
+                                activateFallbackVoiceEngine();
+                            }
                         },
                         onclose: () => {
-                            stopVoiceSession(false);
+                            clearTimeout(connectionTimeout);
+                            if (isVoiceActive && !useFallbackVoiceMode) {
+                                activateFallbackVoiceEngine();
+                            }
                         }
                     },
                     config: {
@@ -916,8 +945,6 @@ Gaya Bahasa & Pendekatan:
                                 prebuiltVoiceConfig: { voiceName: voiceName }
                             }
                         },
-                        outputAudioTranscription: {},
-                        inputAudioTranscription: {},
                         systemInstruction: systemPrompt
                     }
                 });
@@ -930,13 +957,249 @@ Gaya Bahasa & Pendekatan:
             }
         }
 
+        // Hybrid Fallback Voice Engine (SpeechRecognition + Gemini Text + Gemini TTS)
+        function activateFallbackVoiceEngine() {
+            if (useFallbackVoiceMode) return;
+            useFallbackVoiceMode = true;
+            isVoiceActive = true;
+            fallbackVoiceHistory = [];
+
+            // Clean up live socket resources without resetting UI
+            if (liveSessionPromise) {
+                liveSessionPromise.then(s => { try { s.close(); } catch (e) {} }).catch(() => {});
+                liveSessionPromise = null;
+            }
+            if (audioWorkletNode) {
+                try { audioWorkletNode.disconnect(); } catch (e) {}
+                audioWorkletNode = null;
+            }
+
+            const statusText = document.getElementById('voice-status-text');
+            const statusDot = document.getElementById('voice-status-dot');
+            const micBtn = document.getElementById('btn-toggle-mic');
+            const micLabel = document.getElementById('mic-btn-label');
+            const micIcon = document.getElementById('mic-btn-icon');
+            const endCallBtn = document.getElementById('btn-end-call');
+            const pulseRing = document.getElementById('voice-pulse-ring');
+            const waveBars = document.getElementById('voice-wave-bars');
+            const centerIcon = document.getElementById('voice-center-icon');
+            const transcriptText = document.getElementById('voice-transcript-text');
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                stopVoiceSession(false);
+                showModal("Browser Tidak Mendukung Suara", "Browser ini belum mendukung pengenalan suara otomatis. Silakan gunakan mode Chat Teks atau buka lewat Google Chrome.", true);
+                return;
+            }
+
+            statusText.textContent = "Mode Suara Interaktif Aktif • Silakan bicara";
+            statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+            micBtn.disabled = false;
+            micBtn.className = "px-6 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2.5";
+            micIcon.className = "fa-solid fa-ear-listen";
+            micLabel.textContent = "Silakan Bicara...";
+            endCallBtn.classList.remove('hidden');
+            pulseRing.classList.remove('hidden');
+            centerIcon.classList.add('hidden');
+            waveBars.classList.remove('hidden');
+            waveBars.classList.add('flex');
+            transcriptText.innerHTML = '<span class="text-emerald-300">Mode suara siap! Silakan mulai bercerita sekarang...</span>';
+
+            speechRecognition = new SpeechRecognition();
+            speechRecognition.lang = 'id-ID';
+            speechRecognition.continuous = false;
+            speechRecognition.interimResults = true;
+
+            speechRecognition.onresult = async (event) => {
+                let interim = '';
+                let finalTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interim += event.results[i][0].transcript;
+                    }
+                }
+
+                if (interim) {
+                    currentInputTranscript = interim;
+                    updateTranscriptUI();
+                }
+
+                if (finalTranscript.trim()) {
+                    currentInputTranscript = finalTranscript.trim();
+                    updateTranscriptUI();
+                    await processFallbackVoiceTurn(finalTranscript.trim());
+                }
+            };
+
+            speechRecognition.onerror = (e) => {
+                if (!isVoiceActive || !useFallbackVoiceMode) return;
+                if (e.error === 'no-speech' && !isSpeakingFallback) {
+                    try { speechRecognition.start(); } catch (err) {}
+                }
+            };
+
+            speechRecognition.onend = () => {
+                if (isVoiceActive && useFallbackVoiceMode && !isSpeakingFallback) {
+                    try { speechRecognition.start(); } catch (err) {}
+                }
+            };
+
+            try { speechRecognition.start(); } catch (e) {}
+        }
+
+        async function processFallbackVoiceTurn(userSpeechText) {
+            const statusText = document.getElementById('voice-status-text');
+            const micLabel = document.getElementById('mic-btn-label');
+            const micIcon = document.getElementById('mic-btn-icon');
+
+            isSpeakingFallback = true;
+            try { speechRecognition.stop(); } catch (e) {}
+
+            statusText.textContent = "Sedang memikirkan jawaban...";
+            micIcon.className = "fa-solid fa-spinner fa-spin";
+            micLabel.textContent = "Memproses...";
+
+            fallbackVoiceHistory.push({ role: 'user', parts: [{ text: userSpeechText }] });
+
+            try {
+                const replyText = await callGeminiTextAPI(fallbackVoiceHistory);
+                fallbackVoiceHistory.push({ role: 'model', parts: [{ text: replyText }] });
+                currentOutputTranscript = replyText;
+                updateTranscriptUI();
+
+                statusText.textContent = "Konselor sedang berbicara...";
+                micIcon.className = "fa-solid fa-volume-high";
+                micLabel.textContent = "Mendengarkan Jawaban...";
+
+                await speakWithGeminiTTS(replyText);
+            } catch (err) {
+                currentOutputTranscript = "Maaf, suara sempat terputus sebentar. Bisa diulang lagi?";
+                updateTranscriptUI();
+            } finally {
+                isSpeakingFallback = false;
+                if (isVoiceActive && useFallbackVoiceMode) {
+                    statusText.textContent = "Giliran kamu berbicara...";
+                    micIcon.className = "fa-solid fa-ear-listen";
+                    micLabel.textContent = "Silakan Bicara...";
+                    try { speechRecognition.start(); } catch (e) {}
+                }
+            }
+        }
+
+        async function speakWithGeminiTTS(text) {
+            // Clean markdown symbols for natural speech
+            const cleanText = text.replace(/[*#_>`~-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 800);
+            const voiceName = currentRole === 'guru' ? 'Kore' : 'Aoede';
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `Bacakan dengan nada hangat, empatik, dan natural dalam Bahasa Indonesia: ${cleanText}` }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: { voiceName: voiceName }
+                                }
+                            }
+                        },
+                        model: "gemini-2.5-flash-preview-tts"
+                    })
+                });
+
+                if (!res.ok) throw new Error("TTS failed");
+                const data = await res.json();
+                const part = data?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                if (audioData) {
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    const pcmBytes = decodeBase64(audioData);
+                    const wavBlob = pcm16ToWavBlob(pcmBytes, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+
+                    return new Promise((resolve) => {
+                        fallbackAudioPlayer = new Audio(audioUrl);
+                        fallbackAudioPlayer.onended = () => {
+                            URL.revokeObjectURL(audioUrl);
+                            resolve();
+                        };
+                        fallbackAudioPlayer.onerror = () => resolve();
+                        fallbackAudioPlayer.play().catch(() => resolve());
+                    });
+                }
+            } catch (e) {
+                // Browser SpeechSynthesis fallback if TTS API unavailable
+                return new Promise((resolve) => {
+                    if ('speechSynthesis' in window) {
+                        const utter = new SpeechSynthesisUtterance(cleanText);
+                        utter.lang = 'id-ID';
+                        utter.onend = () => resolve();
+                        utter.onerror = () => resolve();
+                        window.speechSynthesis.speak(utter);
+                    } else {
+                        resolve();
+                    }
+                });
+            }
+        }
+
+        function pcm16ToWavBlob(pcmBytes, sampleRate) {
+            const wavHeader = new ArrayBuffer(44);
+            const view = new DataView(wavHeader);
+            const dataLen = pcmBytes.byteLength;
+
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataLen, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, 1, true); // Mono
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataLen, true);
+
+            return new Blob([wavHeader, pcmBytes], { type: 'audio/wav' });
+        }
+
         window.stopVoiceSession = function(userInitiated = true) {
             isVoiceActive = false;
+            useFallbackVoiceMode = false;
+            isSpeakingFallback = false;
+
+            if (speechRecognition) {
+                try { speechRecognition.stop(); } catch (e) {}
+                speechRecognition = null;
+            }
+
+            if (fallbackAudioPlayer) {
+                try { fallbackAudioPlayer.pause(); } catch (e) {}
+                fallbackAudioPlayer = null;
+            }
+
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
 
             if (liveSessionPromise) {
                 liveSessionPromise.then(session => {
                     try { session.close(); } catch (e) {}
-                });
+                }).catch(() => {});
                 liveSessionPromise = null;
             }
 
