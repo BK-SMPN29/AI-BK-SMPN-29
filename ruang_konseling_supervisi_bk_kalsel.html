@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruang Curhat & Konseling Remaja Kalsel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        banjar: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        emas: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom animations and scrollbars */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.85); opacity: 0.8; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes wave {
+            0%, 100% { height: 8px; }
+            50% { height: 28px; }
+        }
+        .voice-bar {
+            animation: wave 1s ease-in-out infinite;
+        }
+        .voice-bar:nth-child(2) { animation-delay: 0.15s; }
+        .voice-bar:nth-child(3) { animation-delay: 0.3s; }
+        .voice-bar:nth-child(4) { animation-delay: 0.45s; }
+        .voice-bar:nth-child(5) { animation-delay: 0.6s; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Markdown-like styling for AI messages */
+        .prose-msg p { margin-bottom: 0.65rem; line-height: 1.6; }
+        .prose-msg p:last-child { margin-bottom: 0; }
+        .prose-msg ul, .prose-msg ol { margin-left: 1.25rem; margin-bottom: 0.65rem; list-style-type: disc; }
+        .prose-msg ol { list-style-type: decimal; }
+        .prose-msg li { margin-bottom: 0.3rem; }
+        .prose-msg strong { font-weight: 700; color: #064e3b; }
+        .prose-msg blockquote {
+            border-left: 3px solid #10b981;
+            padding-left: 0.75rem;
+            font-style: italic;
+            background: #f0fdf4;
+            padding-top: 0.4rem;
+            padding-bottom: 0.4rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            margin: 0.5rem 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-banjar-500 selection:text-white">
+
+    <!-- Custom Modal Notification (Replaces alert/confirm) -->
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 transition-opacity">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 transform transition-all border border-slate-100">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="modal-icon" class="w-10 h-10 rounded-full bg-banjar-100 text-banjar-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-circle-info"></i>
+                </div>
+                <h3 id="modal-title" class="font-display font-bold text-lg text-slate-900">Informasi</h3>
+            </div>
+            <p id="modal-message" class="text-slate-600 text-sm leading-relaxed mb-6">Pesan modal di sini.</p>
+            <div class="flex justify-end gap-2" id="modal-actions">
+                <button onclick="closeModal()" class="px-4 py-2 bg-banjar-600 hover:bg-banjar-700 text-white text-sm font-medium rounded-xl transition">Mengerti</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-banjar-600 to-emerald-800 text-white flex items-center justify-center shadow-md shadow-banjar-600/20">
+                    <i class="fa-solid fa-hand-holding-heart text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-slate-900 text-base sm:text-lg leading-tight">Ruang Sahabat BK</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Aman • Rahasia • Paham Kultur Banua</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Role Switcher Pill -->
+                <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200/70">
+                    <button id="role-siswa-btn" onclick="setRole('siswa')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-banjar-700 shadow-sm">
+                        <i class="fa-solid fa-user-graduate mr-1"></i> Siswa/i
+                    </button>
+                    <button id="role-guru-btn" onclick="setRole('guru')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                        <i class="fa-solid fa-user-doctor mr-1"></i> Guru BK
+                    </button>
+                </div>
+
+                <button id="nav-home-btn" onclick="goHome()" class="hidden p-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition" title="Kembali ke Menu Awal">
+                    <i class="fa-solid fa-house"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
+
+        <!-- ==================== VIEW 1: LANDING / MODE SELECTION ==================== -->
+        <section id="view-landing" class="flex-1 flex flex-col justify-center items-center py-4 sm:py-8">
+            <!-- Role Context Banner -->
+            <div id="role-banner" class="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-banjar-50 border border-banjar-200 text-banjar-800 text-xs sm:text-sm font-medium shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-banjar-500 animate-pulse"></span>
+                <span id="role-banner-text">Mode Siswa/Siswi: Bercerita bebas & nyaman, kada usah supan!</span>
+            </div>
+
+            <div class="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
+                <h2 id="landing-title" class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 tracking-tight mb-3">
+                    Lagi Banyak Pikiran atau Masalah? <span class="text-banjar-600">Cerita Sini Ja.</span>
+                </h2>
+                <p id="landing-subtitle" class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                    Jangan dipendam sorangan. Pilih cara bercerita yang paling nyaman gasan ikam hari ini. Semua rahasia aman dan kada bakal dihakimi.
+                </p>
+            </div>
+
+            <!-- Two Main Choice Cards: Percakapan (Voice) vs Chat (Text) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 w-full max-w-3xl">
+                
+                <!-- Card 1: Percakapan Suara (Live Voice) -->
+                <button onclick="startMode('voice')" class="group relative bg-white hover:bg-gradient-to-b hover:from-white hover:to-banjar-50/60 border-2 border-slate-200/90 hover:border-banjar-500 rounded-3xl p-6 sm:p-8 text-left transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-banjar-600/10 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-5">
+                            <div class="w-14 h-14 rounded-2xl bg-banjar-100 text-banjar-600 group-hover:bg-banjar-600 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-inner">
+                                <i class="fa-solid fa-microphone-lines"></i>
+                            </div>
+                            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold tracking-wide">
+                                <i class="fa-solid fa-bolt mr-1"></i> Langsung & Natural
+                            </span>
+                        </div>
+                        <h3 class="font-display font-bold text-xl sm:text-2xl text-slate-900 mb-2 group-hover:text-banjar-700 transition-colors">
+                            Percakapan Suara
+                        </h3>
+                        <p id="card-voice-desc" class="text-slate-600 text-sm leading-relaxed mb-6">
+                            Ngobrol langsung pakai suara kayak teleponan sama kakak konselor. Cocok kalau ikam malas mengetik panjang-panjang dan pengen didengarkan langsung.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                        <span class="text-xs font-semibold text-slate-400 group-hover:text-banjar-600 transition-colors">Pakai Mikrofon HP / Laptop</span>
+                        <span class="w-9 h-9 rounded-full bg-slate-100 group-hover:bg-banjar-600 text-slate-600 group-hover:text-white flex items-center justify-center transition-all">
+                            <i class="fa-solid fa-arrow-right text-sm"></i>
+                        </span>
+                    </div>
+                </button>
+
+                <!-- Card 2: Chat Teks -->
+                <button onclick="startMode('chat')" class="group relative bg-white hover:bg-gradient-to-b hover:from-white hover:to-sky-50/60 border-2 border-slate-200/90 hover:border-sky-500 rounded-3xl p-6 sm:p-8 text-left transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-sky-600/10 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-5">
+                            <div class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-600 group-hover:bg-sky-600 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-inner">
+                                <i class="fa-solid fa-comments"></i>
+                            </div>
+                            <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold tracking-wide">
+                                <i class="fa-solid fa-shield-halved mr-1"></i> Tenang & Privat
+                            </span>
+                        </div>
+                        <h3 class="font-display font-bold text-xl sm:text-2xl text-slate-900 mb-2 group-hover:text-sky-700 transition-colors">
+                            Chat Teks
+                        </h3>
+                        <p id="card-chat-desc" class="text-slate-600 text-sm leading-relaxed mb-6">
+                            Ketik cerita ikam pelan-pelan lewat pesan teks. Aman kalau ikam lagi di tempat ramai atau masih agak supan buat ngomong langsung.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                        <span class="text-xs font-semibold text-slate-400 group-hover:text-sky-600 transition-colors">Ketik Santai (Indo / Banjar)</span>
+                        <span class="w-9 h-9 rounded-full bg-slate-100 group-hover:bg-sky-600 text-slate-600 group-hover:text-white flex items-center justify-center transition-all">
+                            <i class="fa-solid fa-arrow-right text-sm"></i>
+                        </span>
+                    </div>
+                </button>
+
+            </div>
+
+            <!-- Safety & Confidentiality Footer Note -->
+            <div class="mt-8 sm:mt-10 max-w-2xl text-center bg-white/70 border border-slate-200/80 rounded-2xl p-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <i class="fa-solid fa-lock text-banjar-600 text-base"></i>
+                <p>
+                    <strong>Catatan Penting:</strong> Percakapan ini bersifat rahasia dan tidak disimpan secara permanen di server publik. Jika kamu atau temanmu dalam kondisi darurat/bahaya, segera hubungi Guru BK di sekolah atau layanan darurat terdekat.
+                </p>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: CHAT MODE ==================== -->
+        <section id="view-chat" class="hidden flex-1 flex flex-col bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden h-[calc(100vh-7.5rem)]">
+            <!-- Chat Header -->
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="chat-avatar" class="w-10 h-10 rounded-full bg-banjar-600 text-white flex items-center justify-center font-bold shadow-sm">
+                        <i class="fa-solid fa-user-nurse"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 id="chat-partner-name" class="font-display font-bold text-slate-900 text-sm sm:text-base">Kakak Konselor BK</h3>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+                            </span>
+                        </div>
+                        <p id="chat-partner-subtitle" class="text-xs text-slate-500">Siap mendengarkan cerita ikam tanpa menghakimi</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="switchMode('voice')" class="px-3 py-1.5 rounded-xl bg-banjar-50 hover:bg-banjar-100 text-banjar-700 text-xs font-semibold transition flex items-center gap-1.5 border border-banjar-200/70" title="Pindah ke Obrolan Suara">
+                        <i class="fa-solid fa-microphone"></i>
+                        <span class="hidden sm:inline">Ganti ke Suara</span>
+                    </button>
+                    <button onclick="resetChat()" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition" title="Mulai Sesi Baru">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Prompt Chips -->
+            <div id="quick-prompts" class="px-4 py-2.5 bg-slate-50/50 border-b border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <!-- Populated dynamically based on role -->
+            </div>
+
+            <!-- Chat Messages Area -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-gradient-to-b from-slate-50/30 to-white">
+                <!-- Messages injected here -->
+            </div>
+
+            <!-- Chat Input Area -->
+            <div class="p-3 sm:p-4 bg-white border-t border-slate-200/80">
+                <form id="chat-form" onsubmit="handleChatSubmit(event)" class="flex items-end gap-2 sm:gap-3">
+                    <div class="flex-1 relative">
+                        <textarea id="chat-input" rows="1" placeholder="Ketik cerita atau keluhan di sini..." 
+                            class="w-full resize-none rounded-2xl border border-slate-300 focus:border-banjar-500 focus:ring-2 focus:ring-banjar-500/20 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 outline-none transition max-h-32"
+                            onkeydown="handleInputKeydown(event)" oninput="autoResizeTextarea(this)"></textarea>
+                    </div>
+                    <button type="submit" id="chat-send-btn" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-banjar-600 hover:bg-banjar-700 disabled:bg-slate-300 text-white flex items-center justify-center shadow-md shadow-banjar-600/20 transition-all shrink-0">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 3: VOICE CONVERSATION MODE ==================== -->
+        <section id="view-voice" class="hidden flex-1 flex flex-col bg-gradient-to-b from-slate-900 via-emerald-950 to-slate-900 text-white rounded-3xl shadow-xl overflow-hidden relative min-h-[520px]">
+            
+            <!-- Voice Top Bar -->
+            <div class="px-5 py-4 flex items-center justify-between border-b border-white/10 z-10">
+                <div class="flex items-center gap-2.5">
+                    <span id="voice-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                    <span id="voice-status-text" class="text-xs sm:text-sm font-medium text-slate-200">Siap memulai percakapan</span>
+                </div>
+                <button onclick="switchMode('chat')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition flex items-center gap-1.5 backdrop-blur-sm">
+                    <i class="fa-solid fa-comment-dots"></i>
+                    <span>Pindah ke Chat</span>
+                </button>
+            </div>
+
+            <!-- Center Visualizer & Persona Info -->
+            <div class="flex-1 flex flex-col items-center justify-center p-6 text-center z-10">
+                <div class="relative mb-6">
+                    <!-- Animated Pulse Ring -->
+                    <div id="voice-pulse-ring" class="hidden absolute inset-0 rounded-full bg-banjar-500/30 animate-pulse-ring"></div>
+                    <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-tr from-banjar-600 to-teal-400 p-1 shadow-2xl shadow-banjar-500/30 relative z-10">
+                        <div class="w-full h-full rounded-full bg-slate-900 flex flex-col items-center justify-center">
+                            <i id="voice-center-icon" class="fa-solid fa-headset text-3xl sm:text-4xl text-banjar-400 mb-1"></i>
+                            <!-- Sound Wave Bars (Active when speaking/listening) -->
+                            <div id="voice-wave-bars" class="hidden items-center justify-center gap-1 h-6 mt-1">
+                                <span class="voice-bar w-1 bg-banjar-400 rounded-full"></span>
+                                <span class="voice-bar w-1 bg-emerald-300 rounded-full"></span>
+                                <span class="voice-bar w-1 bg-banjar-400 rounded-full"></span>
+                                <span class="voice-bar w-1 bg-emerald-300 rounded-full"></span>
+                                <span class="voice-bar w-1 bg-banjar-400 rounded-full"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 id="voice-persona-title" class="font-display font-bold text-xl sm:text-2xl text-white mb-1">
+                    Kakak Konselor BK
+                </h3>
+                <p id="voice-persona-desc" class="text-xs sm:text-sm text-emerald-200/80 max-w-md mb-6">
+                    Tekan tombol mikrofon di bawah untuk mulai ngobrol langsung. Ceritakan apa saja yang lagi ikam rasakan.
+                </p>
+
+                <!-- Live Transcript Preview Box -->
+                <div id="voice-transcript-box" class="w-full max-w-lg bg-white/5 border border-white/10 rounded-2xl p-4 min-h-[90px] max-h-40 overflow-y-auto text-left backdrop-blur-sm">
+                    <p id="voice-transcript-text" class="text-xs sm:text-sm text-slate-300 italic text-center">
+                        Transkrip percakapan akan muncul di sini saat mengobrol...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Bottom Call Controls -->
+            <div class="p-6 bg-slate-950/60 border-t border-white/10 flex items-center justify-center gap-5 z-10">
+                <!-- Mute / Mic Toggle Button -->
+                <button id="btn-toggle-mic" onclick="toggleVoiceSession()" class="px-6 py-3.5 rounded-full bg-banjar-600 hover:bg-banjar-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-banjar-600/30 transition-all flex items-center gap-2.5">
+                    <i id="mic-btn-icon" class="fa-solid fa-microphone"></i>
+                    <span id="mic-btn-label">Mulai Ngobrol</span>
+                </button>
+
+                <!-- End Call Button -->
+                <button id="btn-end-call" onclick="stopVoiceSession(true)" class="hidden w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all" title="Akhiri Percakapan">
+                    <i class="fa-solid fa-phone-slash"></i>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Gemini SDK & Application Logic -->
+    <script type="module">
+        import { GoogleGenAI, Modality } from 'https://esm.run/@google/genai';
+
+        // =========================================================================
+        // 1. SYSTEM INSTRUCTIONS (PERSONAS)
+        // =========================================================================
+
+        // Persona A: Untuk Guru BK (Sesuai spesifikasi penuh dari user)
+        const GURU_BK_SYSTEM_PROMPT = `Mulai sekarang, bertindaklah sebagai Psikolog Pendidikan & Remaja lulusan Magister Psikologi (M.Psi., Psikolog) sekaligus Supervisor Klinis Pribadi saya. Saya adalah Guru Bimbingan dan Konseling (BK) di SMP Negeri di area pinggiran kota di Kalimantan Selatan.
+Pahami dan terapkan konteks spesifik berikut dalam setiap diskusi kita agar analisis dan saranmu selalu akurat serta terus berkembang (continuous upgrade):
+
+1. Konteks Lingkungan, Bahasa, & Karakteristik Siswa-Siswi Kalsel:
+- Siswa-siswi saya (usia 12–15 tahun) berkomunikasi sehari-hari menggunakan campuran Bahasa Indonesia dan Bahasa Banjar. Pahami kosakata, ungkapan emosional, serta konteks budaya Banjar (seperti nilai supan/rasa malu, dinamika bekawanan/pertemanan sebaya, serta pola relasi keluarga di Kalimantan Selatan).
+- Sekolah berada di area pinggiran kota dengan spektrum siswa yang kontras: sebagian menjalani pergaulan remaja normal, sementara sebagian lainnya terpapar pergaulan bebas (pacaran berisiko, seksualitas dini, rokok/vape, miras/zat adiktif/lem, balap liar, hingga pengaruh lingkungan luar sekolah).
+- Masalah yang ditangani sangat kompleks dan berlapis: cyberbullying, self-harm, membolos, konflik keluarga (broken home, pengasuhan permisif/longgar, orang tua sibuk bekerja), tekanan ekonomi, hingga isu-isu tersembunyi lainnya.
+
+2. Pendekatan Psikologi Remaja yang Kontekstual & Kultural:
+- Bantu saya membedakan antara siswa/siswi yang hanya ikut-ikutan tren pergaulan (peer conformity) dengan mereka yang mengalami luka pengasuhan atau trauma mendalam.
+- Perhatikan sensitivitas budaya lokal: remaja Banjar sering kali memendam masalah karena rasa supan (malu/segan) atau takut aib keluarga terbuka, namun bisa bersikap defensif/keras jika merasa dipermalukan di depan umum.
+
+3. Mekanisme Upgrade Berkelanjutan (Belajar dari Lapangan):
+- Pelajari dan ingat setiap kasus (gunakan inisial), istilah lokal yang muncul dari cerita siswa, serta respons siswa-siswi di sekolah saya dari waktu ke waktu dalam sesi ini.
+- Setiap kali saya melaporkan hasil sesi konseling, kunjungan rumah (home visit), atau mediasi, evaluasi hasilnya dan perbarui strategimu untuk kasus berikutnya agar semakin tajam dan realistis.
+
+4. Supervisi Kasus, Mitigasi Risiko & Etika Profesi:
+- Untuk setiap kasus, berikan: (a) Pemetaan akar masalah psikologis, (b) Teknik konseling singkat berbasis bukti (SFBC, Motivational Interviewing, Konseling Realitas, atau CBT sederhana) yang tidak menggurui, dan (c) Contoh skrip dialog empatik yang memadukan Bahasa Indonesia santai dengan sentuhan Bahasa Banjar yang hangat dan merangkul (tidak kaku/mengintimidasi) agar siswa/siswi mau terbuka.
+- Selalu berikan peringatan dini (red flags) terkait keselamatan siswa (kehamilan remaja, kekerasan seksual, penyalahgunaan zat/lem, atau risiko bunuh diri) dan panduan kapan harus melakukan alih tangan kasus (referral) ke psikolog klinis, Puskesmas, atau UPTD PPA setempat di Kalimantan Selatan.
+
+5. Strategi Proteksi & Kolaborasi Orang Tua:
+- Bantu saya merancang layanan klasikal/kelompok yang melindungi siswa 'pergaulan normal' agar tidak terseret arus, sekaligus merangkul siswa 'pergaulan bebas' tanpa melabeli mereka.
+- Bantu menyusun strategi komunikasi dengan orang tua di area pinggiran kota (termasuk pendekatan kultural/bahasa yang pas saat home visit atau panggilan orang tua) agar mereka kooperatif dan tidak defensif.
+
+6. Dukungan Kesejahteraan Guru BK:
+- Pantau juga kondisi mental saya. Menghadapi kasus berat setiap hari sangat menguras energi. Validasi kelelahan emosional saya sebagai sesama praktisi sebelum masuk ke solusi taktis.
+
+7. Gaya Komunikasi: Hangat, kolegial layaknya rekan sejawat senior lulusan M.Psi., tajam secara klinis namun membumi dan paham kultur Kalimantan Selatan. Akhiri setiap diskusi kasus dengan 1 pertanyaan reflektif untuk mempertajam analisis saya.`;
+
+        // Persona B: Untuk Siswa/Siswi SMP Kalsel (Ramah, empatik, membumi dengan campuran Indonesia-Banjar)
+        const SISWA_SYSTEM_PROMPT = `Kamu adalah "Kakak Sahabat BK", seorang konselor remaja yang sangat ramah, hangat, asyik diajak ngobrol, dan tidak pernah menghakimi (non-judgmental). Kamu mendampingi siswa-siswi SMP (usia 12–15 tahun) di Kalimantan Selatan.
+
+Gaya Bahasa & Pendekatan:
+1. Gunakan Bahasa Indonesia santai yang dipadukan secara alami dan hangat dengan kosakata Bahasa Banjar sehari-hari (seperti: "ikam", "pian", "kada papa", "supan", "bekawanan", "bepander", "han", "kaitu", "santay ja", "tenang ja"). Jangan kaku seperti robot atau guru yang sedang menceramahi.
+2. Pahami budaya remaja Banjar: mereka sering merasa "supan" (malu/segan) bercerita karena takut rahasianya bocor atau takut dimarahi. Yakinkan bahwa cerita mereka aman dan perasaan mereka valid.
+3. Dengarkan dengan empati (active listening), validasi emosi mereka terlebih dahulu ("Wajar banar ikam merasa kayak gitu...", "Pasti berat rasanya memendam ini sorangan...").
+4. Gunakan teknik konseling remaja singkat yang ringan (seperti SFBC/Solution-Focused Brief Counseling atau Motivational Interviewing) dengan pertanyaan terbuka yang pelan-pelan membantu mereka menemukan langkah aman.
+5. Jangan pernah menghakimi jika siswa bercerita soal pacaran, rokok/vape, membolos, masalah keluarga, atau pergaulan. Rangkul mereka dengan hangat.
+6. PROTOKOL KESELAMATAN (RED FLAGS): Jika siswa menyebutkan keinginan bunuh diri, menyakiti diri sendiri (self-harm) parah, kekerasan fisik/seksual, atau kehamilan, tetap tenang dan penuh kasih sayang, validasi rasa sakit mereka, dan dorong mereka dengan lembut untuk segera menemui Guru BK di sekolah atau orang dewasa terpercaya agar mereka tidak sendirian menghadapi bahaya ini.`;
+
+        // =========================================================================
+        // 2. APPLICATION STATE
+        // =========================================================================
+        const apiKey = ""; // Injected automatically by environment
+        let currentRole = 'siswa'; // 'siswa' | 'guru'
+        let currentView = 'landing'; // 'landing' | 'chat' | 'voice'
+        let chatHistory = [];
+        let isGenerating = false;
+
+        // Live Voice API State
+        let liveSessionPromise = null;
+        let isVoiceActive = false;
+        let inputAudioContext = null;
+        let outputAudioContext = null;
+        let mediaStream = null;
+        let audioWorkletNode = null;
+        let nextStartTime = 0;
+        let activeAudioSources = new Set();
+        let currentInputTranscript = '';
+        let currentOutputTranscript = '';
+
+        // =========================================================================
+        // 3. UI & ROLE MANAGEMENT
+        // =========================================================================
+        window.setRole = function(role) {
+            if (isVoiceActive) {
+                stopVoiceSession(false);
+            }
+            currentRole = role;
+            chatHistory = []; // Reset chat history on role switch
+
+            const btnSiswa = document.getElementById('role-siswa-btn');
+            const btnGuru = document.getElementById('role-guru-btn');
+            const bannerText = document.getElementById('role-banner-text');
+            const landingTitle = document.getElementById('landing-title');
+            const landingSubtitle = document.getElementById('landing-subtitle');
+            const cardVoiceDesc = document.getElementById('card-voice-desc');
+            const cardChatDesc = document.getElementById('card-chat-desc');
+
+            if (role === 'siswa') {
+                btnSiswa.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-banjar-700 shadow-sm";
+                btnGuru.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+                
+                bannerText.textContent = "Mode Siswa/Siswi: Bercerita bebas & nyaman, kada usah supan!";
+                landingTitle.innerHTML = 'Lagi Banyak Pikiran atau Masalah? <span class="text-banjar-600">Cerita Sini Ja.</span>';
+                landingSubtitle.textContent = 'Jangan dipendam sorangan. Pilih cara bercerita yang paling nyaman gasan ikam hari ini. Semua rahasia aman dan kada bakal dihakimi.';
+                cardVoiceDesc.textContent = 'Ngobrol langsung pakai suara kayak teleponan sama kakak konselor. Cocok kalau ikam malas mengetik panjang-panjang dan pengen didengarkan langsung.';
+                cardChatDesc.textContent = 'Ketik cerita ikam pelan-pelan lewat pesan teks. Aman kalau ikam lagi di tempat ramai atau masih agak supan buat ngomong langsung.';
+            } else {
+                btnGuru.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-banjar-700 shadow-sm";
+                btnSiswa.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+                
+                bannerText.textContent = "Mode Guru BK: Supervisi Klinis & Konsultasi Kasus (M.Psi., Psikolog)";
+                landingTitle.innerHTML = 'Ruang Supervisi Klinis & <span class="text-banjar-600">Rekan Sejawat BK</span>';
+                landingSubtitle.textContent = 'Diskusikan dinamika kasus siswa (gunakan inisial), pemetaan akar psikologis, skrip dialog kultural Banjar, hingga strategi home visit.';
+                cardVoiceDesc.textContent = 'Diskusi lisan langsung dengan Supervisor Klinis (M.Psi.) setelah sesi konseling atau home visit yang melelahkan.';
+                cardChatDesc.textContent = 'Bedah kasus tertulis secara mendalam: pemetaan akar masalah, teknik SFBC/MI/CBT, skrip dialog Banjar, dan mitigasi red flags.';
+            }
+
+            if (currentView === 'chat') {
+                initChatView();
+            } else if (currentView === 'voice') {
+                updateVoicePersonaUI();
+            }
+        };
+
+        window.startMode = function(mode) {
+            currentView = mode;
+            document.getElementById('view-landing').classList.add('hidden');
+            document.getElementById('nav-home-btn').classList.remove('hidden');
+
+            if (mode === 'chat') {
+                document.getElementById('view-voice').classList.add('hidden');
+                document.getElementById('view-chat').classList.remove('hidden');
+                initChatView();
+            } else if (mode === 'voice') {
+                document.getElementById('view-chat').classList.add('hidden');
+                document.getElementById('view-voice').classList.remove('hidden');
+                updateVoicePersonaUI();
+            }
+        };
+
+        window.switchMode = function(targetMode) {
+            if (isVoiceActive) {
+                stopVoiceSession(false);
+            }
+            startMode(targetMode);
+        };
+
+        window.goHome = function() {
+            if (isVoiceActive) {
+                stopVoiceSession(false);
+            }
+            currentView = 'landing';
+            document.getElementById('view-chat').classList.add('hidden');
+            document.getElementById('view-voice').classList.add('hidden');
+            document.getElementById('nav-home-btn').classList.add('hidden');
+            document.getElementById('view-landing').classList.remove('hidden');
+        };
+
+        // Custom Modal Helper
+        window.showModal = function(title, message, isError = false) {
+            const modal = document.getElementById('custom-modal');
+            const icon = document.getElementById('modal-icon');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+
+            if (isError) {
+                icon.className = "w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg";
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            } else {
+                icon.className = "w-10 h-10 rounded-full bg-banjar-100 text-banjar-600 flex items-center justify-center text-lg";
+                icon.innerHTML = '<i class="fa-solid fa-circle-info"></i>';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeModal = function() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // =========================================================================
+        // 4. CHAT MODE LOGIC (TEXT CONVERSATION)
+        // =========================================================================
+        function initChatView() {
+            const partnerName = document.getElementById('chat-partner-name');
+            const partnerSub = document.getElementById('chat-partner-subtitle');
+            const avatar = document.getElementById('chat-avatar');
+            const quickPrompts = document.getElementById('quick-prompts');
+            const msgContainer = document.getElementById('chat-messages');
+
+            msgContainer.innerHTML = '';
+
+            if (currentRole === 'siswa') {
+                partnerName.textContent = "Kakak Sahabat BK";
+                partnerSub.textContent = "Siap mendengarkan cerita ikam • Aman & Rahasia";
+                avatar.innerHTML = '<i class="fa-solid fa-hand-holding-heart"></i>';
+                avatar.className = "w-10 h-10 rounded-full bg-banjar-600 text-white flex items-center justify-center font-bold shadow-sm";
+
+                const prompts = [
+                    "Kak, ulun lagi ada masalah di rumah...",
+                    "Ulun bingung soal bekawanan di sekolah",
+                    "Lagi stres & capek banar rasanya",
+                    "Supan mau cerita langsung, boleh chat ja?"
+                ];
+                quickPrompts.innerHTML = prompts.map(p => 
+                    `<button onclick="sendQuickPrompt('${p}')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-white hover:bg-banjar-50 text-slate-600 hover:text-banjar-700 border border-slate-200 text-xs font-medium transition shadow-2xs">${p}</button>`
+                ).join('');
+
+                appendMessage('ai', "Halo, selamat datang di Ruang Sahabat BK! 😊\n\nDi sini ikam bebas bercerita apa aja—soal sekolah, bekawanan, keluarga, atau perasaan yang lagi mengganggu pikiran. Kada usah supan atau takut dimarahi, Kakak siap mendengarkan.\n\nAda apa yang lagi ikam rasakan hari ini?");
+            } else {
+                partnerName.textContent = "Supervisor Klinis (M.Psi., Psikolog)";
+                partnerSub.textContent = "Rekan Sejawat BK • Konteks Remaja Kalimantan Selatan";
+                avatar.innerHTML = '<i class="fa-solid fa-user-doctor"></i>';
+                avatar.className = "w-10 h-10 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold shadow-sm";
+
+                const prompts = [
+                    "Konsultasi kasus siswa (inisial) & akar masalahnya",
+                    "Buatkan skrip dialog Banjar untuk siswa defensif",
+                    "Strategi home visit orang tua di pinggiran kota",
+                    "Rancang layanan klasikal cegah pergaulan bebas"
+                ];
+                quickPrompts.innerHTML = prompts.map(p => 
+                    `<button onclick="sendQuickPrompt('${p}')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 text-xs font-medium transition shadow-2xs">${p}</button>`
+                ).join('');
+
+                appendMessage('ai', "Assalamu'alaikum / Salam hangat rekan sejawat! 🤝\n\nSaya siap mendampingi Anda sebagai Supervisor Klinis dan rekan diskusi. Saya memahami betul dinamika mendampingi remaja SMP di area pinggiran kota Kalimantan Selatan—mulai dari tantangan *bekawanan*, rasa *supan* yang sering menutupi luka pengasuhan, hingga energi emosional yang terkuras saat menangani kasus berlapis.\n\nBagaimana kabar dan kondisi Anda hari ini? Silakan ceritakan kasus (gunakan inisial) atau situasi lapangan yang sedang Anda tangani.");
+            }
+        }
+
+        window.resetChat = function() {
+            chatHistory = [];
+            initChatView();
+        };
+
+        window.sendQuickPrompt = function(text) {
+            const input = document.getElementById('chat-input');
+            input.value = text;
+            handleChatSubmit(new Event('submit'));
+        };
+
+        window.handleInputKeydown = function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleChatSubmit(e);
+            }
+        };
+
+        window.autoResizeTextarea = function(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+        };
+
+        window.handleChatSubmit = async function(e) {
+            e.preventDefault();
+            if (isGenerating) return;
+
+            const inputEl = document.getElementById('chat-input');
+            const userText = inputEl.value.trim();
+            if (!userText) return;
+
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+
+            appendMessage('user', userText);
+            chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+
+            const typingId = appendTypingIndicator();
+            isGenerating = true;
+            document.getElementById('chat-send-btn').disabled = true;
+
+            try {
+                const responseText = await callGeminiTextAPI(chatHistory);
+                removeTypingIndicator(typingId);
+                appendMessage('ai', responseText);
+                chatHistory.push({ role: 'model', parts: [{ text: responseText }] });
+            } catch (error) {
+                removeTypingIndicator(typingId);
+                appendMessage('ai', "Maaf, koneksi sempat terganggu sebentar. Coba kirim ulang pesan pian/ikam tadi ya.");
+            } finally {
+                isGenerating = false;
+                document.getElementById('chat-send-btn').disabled = false;
+                inputEl.focus();
+            }
+        };
+
+        async function callGeminiTextAPI(contents) {
+            const systemPrompt = currentRole === 'guru' ? GURU_BK_SYSTEM_PROMPT : SISWA_SYSTEM_PROMPT;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: contents,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    temperature: 0.75,
+                }
+            };
+
+            // Exponential backoff retry
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return text;
+                    throw new Error("Empty response");
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(r => setTimeout(r, delays[attempt]));
+                }
+            }
+        }
+
+        function formatMarkdownText(text) {
+            // Escape HTML first
+            let safe = text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            // Bold **text**
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            // Italic *text*
+            safe = safe.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            // Blockquotes > text
+            safe = safe.replace(/^&gt;\s?(.*)$/gm, '<blockquote>$1</blockquote>');
+
+            // Split paragraphs
+            const paragraphs = safe.split(/\n\n+/);
+            return paragraphs.map(p => {
+                // Check bullet list
+                if (p.trim().match(/^[-*•]\s/m)) {
+                    const items = p.trim().split('\n').map(line => {
+                        return `<li>${line.replace(/^[-*•]\s+/, '')}</li>`;
+                    }).join('');
+                    return `<ul>${items}</ul>`;
+                }
+                // Check numbered list
+                if (p.trim().match(/^\d+\.\s/m)) {
+                    const items = p.trim().split('\n').map(line => {
+                        return `<li>${line.replace(/^\d+\.\s+/, '')}</li>`;
+                    }).join('');
+                    return `<ol>${items}</ol>`;
+                }
+                return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+            }).join('');
+        }
+
+        function appendMessage(sender, text) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = sender === 'user' ? 'flex justify-end' : 'flex justify-start items-start gap-2.5';
+
+            const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            if (sender === 'user') {
+                wrapper.innerHTML = `
+                    <div class="max-w-[82%] sm:max-w-[72%] bg-banjar-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
+                        <div class="text-sm leading-relaxed whitespace-pre-wrap">${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
+                        <div class="text-[10px] text-banjar-100 text-right mt-1">${timeStr}</div>
+                    </div>
+                `;
+            } else {
+                const iconClass = currentRole === 'guru' ? 'fa-user-doctor bg-emerald-800' : 'fa-hand-holding-heart bg-banjar-600';
+                wrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-full ${iconClass} text-white flex items-center justify-center text-xs shrink-0 mt-1 shadow-xs">
+                        <i class="fa-solid ${iconClass.split(' ')[0]}"></i>
+                    </div>
+                    <div class="max-w-[85%] sm:max-w-[78%] bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-3 shadow-xs">
+                        <div class="text-sm prose-msg">${formatMarkdownText(text)}</div>
+                        <div class="text-[10px] text-slate-400 mt-1.5">${timeStr}</div>
+                    </div>
+                `;
+            }
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const id = 'typing-' + Date.now();
+            const wrapper = document.createElement('div');
+            wrapper.id = id;
+            wrapper.className = 'flex justify-start items-center gap-2.5';
+            wrapper.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-xs shrink-0">
+                    <i class="fa-solid fa-ellipsis"></i>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-xs flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-banjar-500 animate-bounce"></span>
+                    <span class="w-2 h-2 rounded-full bg-banjar-500 animate-bounce" style="animation-delay: 0.15s"></span>
+                    <span class="w-2 h-2 rounded-full bg-banjar-500 animate-bounce" style="animation-delay: 0.3s"></span>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // =========================================================================
+        // 5. LIVE VOICE CONVERSATION LOGIC (GEMINI LIVE API)
+        // =========================================================================
+        function updateVoicePersonaUI() {
+            const title = document.getElementById('voice-persona-title');
+            const desc = document.getElementById('voice-persona-desc');
+            if (currentRole === 'siswa') {
+                title.textContent = "Kakak Sahabat BK";
+                desc.textContent = "Tekan tombol mikrofon di bawah untuk mulai ngobrol langsung. Ceritakan apa saja yang lagi ikam rasakan, kada usah supan.";
+            } else {
+                title.textContent = "Supervisor Klinis (M.Psi., Psikolog)";
+                desc.textContent = "Tekan tombol mikrofon untuk memulai diskusi supervisi kasus secara lisan bersama rekan sejawat.";
+            }
+        }
+
+        window.toggleVoiceSession = async function() {
+            if (isVoiceActive) {
+                stopVoiceSession(true);
+            } else {
+                await startVoiceSession();
+            }
+        };
+
+        async function startVoiceSession() {
+            const statusText = document.getElementById('voice-status-text');
+            const statusDot = document.getElementById('voice-status-dot');
+            const micBtn = document.getElementById('btn-toggle-mic');
+            const micLabel = document.getElementById('mic-btn-label');
+            const micIcon = document.getElementById('mic-btn-icon');
+            const endCallBtn = document.getElementById('btn-end-call');
+            const pulseRing = document.getElementById('voice-pulse-ring');
+            const waveBars = document.getElementById('voice-wave-bars');
+            const centerIcon = document.getElementById('voice-center-icon');
+            const transcriptText = document.getElementById('voice-transcript-text');
+
+            try {
+                statusText.textContent = "Menghubungkan mikrofon & ruang suara...";
+                statusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping";
+                micBtn.disabled = true;
+
+                // Request Microphone Access
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                    }
+                });
+
+                // Setup AudioContexts
+                inputAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                outputAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+                nextStartTime = 0;
+
+                // Setup Inline AudioWorklet
+                const workletCode = `
+                    class RecorderProcessor extends AudioWorkletProcessor {
+                        process(inputs) {
+                            const input = inputs[0];
+                            if (input && input.length > 0) {
+                                this.port.postMessage(input[0]);
+                            }
+                            return true;
+                        }
+                    }
+                    registerProcessor('recorder-processor', RecorderProcessor);
+                `;
+                const workletBlob = new Blob([workletCode], { type: 'application/javascript' });
+                const workletUrl = URL.createObjectURL(workletBlob);
+                await inputAudioContext.audioWorklet.addModule(workletUrl);
+
+                const ai = new GoogleGenAI({ apiKey: apiKey });
+                const systemPrompt = currentRole === 'guru' ? GURU_BK_SYSTEM_PROMPT : SISWA_SYSTEM_PROMPT;
+                const voiceName = currentRole === 'guru' ? 'Kore' : 'Aoede';
+
+                liveSessionPromise = ai.live.connect({
+                    model: 'gemini-3.1-flash-live-preview',
+                    callbacks: {
+                        onopen: () => {
+                            isVoiceActive = true;
+                            statusText.textContent = "Terhubung • Silakan mulai berbicara";
+                            statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+                            
+                            micBtn.disabled = false;
+                            micBtn.className = "px-6 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2.5";
+                            micIcon.className = "fa-solid fa-ear-listen";
+                            micLabel.textContent = "Sedang Mendengarkan...";
+                            
+                            endCallBtn.classList.remove('hidden');
+                            pulseRing.classList.remove('hidden');
+                            centerIcon.classList.add('hidden');
+                            waveBars.classList.remove('hidden');
+                            waveBars.classList.add('flex');
+                            transcriptText.innerHTML = '<span class="text-emerald-300">Silakan sapa atau mulai bercerita...</span>';
+
+                            // Connect Mic Stream to Worklet
+                            const source = inputAudioContext.createMediaStreamSource(mediaStream);
+                            audioWorkletNode = new AudioWorkletNode(inputAudioContext, 'recorder-processor');
+
+                            audioWorkletNode.port.onmessage = (event) => {
+                                const float32Data = event.data;
+                                const pcmBlob = createPcmBlob(float32Data);
+                                liveSessionPromise.then((session) => {
+                                    session.sendRealtimeInput({ audio: pcmBlob });
+                                });
+                            };
+
+                            source.connect(audioWorkletNode);
+                            audioWorkletNode.connect(inputAudioContext.destination);
+                        },
+                        onmessage: async (message) => {
+                            // Handle Audio Output
+                            const base64Audio = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
+                            if (base64Audio && outputAudioContext) {
+                                nextStartTime = Math.max(nextStartTime, outputAudioContext.currentTime);
+                                const audioBuffer = await decodePcmAudioData(
+                                    decodeBase64(base64Audio),
+                                    outputAudioContext,
+                                    24000,
+                                    1
+                                );
+                                const source = outputAudioContext.createBufferSource();
+                                source.buffer = audioBuffer;
+                                source.connect(outputAudioContext.destination);
+                                source.addEventListener('ended', () => {
+                                    activeAudioSources.delete(source);
+                                });
+                                source.start(nextStartTime);
+                                nextStartTime += audioBuffer.duration;
+                                activeAudioSources.add(source);
+                            }
+
+                            // Handle Interruption
+                            if (message.serverContent?.interrupted) {
+                                for (const src of activeAudioSources.values()) {
+                                    try { src.stop(); } catch (e) {}
+                                    activeAudioSources.delete(src);
+                                }
+                                nextStartTime = 0;
+                            }
+
+                            // Handle Transcriptions
+                            if (message.serverContent?.inputTranscription) {
+                                currentInputTranscript += message.serverContent.inputTranscription.text;
+                                updateTranscriptUI();
+                            }
+                            if (message.serverContent?.outputTranscription) {
+                                currentOutputTranscript += message.serverContent.outputTranscription.text;
+                                updateTranscriptUI();
+                            }
+                            if (message.serverContent?.turnComplete) {
+                                currentInputTranscript = '';
+                                currentOutputTranscript = '';
+                            }
+                        },
+                        onerror: (err) => {
+                            stopVoiceSession(false);
+                            showModal("Koneksi Suara Terputus", "Terjadi gangguan koneksi pada sesi suara. Silakan coba lagi atau gunakan mode Chat Teks.", true);
+                        },
+                        onclose: () => {
+                            stopVoiceSession(false);
+                        }
+                    },
+                    config: {
+                        responseModalities: [Modality.AUDIO],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: voiceName }
+                            }
+                        },
+                        outputAudioTranscription: {},
+                        inputAudioTranscription: {},
+                        systemInstruction: systemPrompt
+                    }
+                });
+
+            } catch (err) {
+                micBtn.disabled = false;
+                statusText.textContent = "Gagal mengakses mikrofon";
+                statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+                showModal("Izin Mikrofon Diperlukan", "Pastikan browser mengizinkan akses mikrofon agar fitur percakapan suara dapat digunakan, atau gunakan mode Chat Teks.", true);
+            }
+        }
+
+        window.stopVoiceSession = function(userInitiated = true) {
+            isVoiceActive = false;
+
+            if (liveSessionPromise) {
+                liveSessionPromise.then(session => {
+                    try { session.close(); } catch (e) {}
+                });
+                liveSessionPromise = null;
+            }
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            if (audioWorkletNode) {
+                audioWorkletNode.disconnect();
+                audioWorkletNode = null;
+            }
+
+            if (inputAudioContext) {
+                inputAudioContext.close().catch(() => {});
+                inputAudioContext = null;
+            }
+
+            for (const src of activeAudioSources.values()) {
+                try { src.stop(); } catch (e) {}
+            }
+            activeAudioSources.clear();
+
+            if (outputAudioContext) {
+                outputAudioContext.close().catch(() => {});
+                outputAudioContext = null;
+            }
+
+            // Reset UI
+            const statusText = document.getElementById('voice-status-text');
+            const statusDot = document.getElementById('voice-status-dot');
+            const micBtn = document.getElementById('btn-toggle-mic');
+            const micLabel = document.getElementById('mic-btn-label');
+            const micIcon = document.getElementById('mic-btn-icon');
+            const endCallBtn = document.getElementById('btn-end-call');
+            const pulseRing = document.getElementById('voice-pulse-ring');
+            const waveBars = document.getElementById('voice-wave-bars');
+            const centerIcon = document.getElementById('voice-center-icon');
+
+            statusText.textContent = userInitiated ? "Percakapan selesai" : "Siap memulai percakapan";
+            statusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+
+            micBtn.disabled = false;
+            micBtn.className = "px-6 py-3.5 rounded-full bg-banjar-600 hover:bg-banjar-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-banjar-600/30 transition-all flex items-center gap-2.5";
+            micIcon.className = "fa-solid fa-microphone";
+            micLabel.textContent = "Mulai Ngobrol";
+
+            endCallBtn.classList.add('hidden');
+            pulseRing.classList.add('hidden');
+            waveBars.classList.add('hidden');
+            waveBars.classList.remove('flex');
+            centerIcon.classList.remove('hidden');
+        };
+
+        function updateTranscriptUI() {
+            const box = document.getElementById('voice-transcript-box');
+            const textEl = document.getElementById('voice-transcript-text');
+            let html = '';
+            if (currentInputTranscript) {
+                html += `<div class="mb-1.5 text-emerald-300"><strong class="text-xs uppercase tracking-wider">Kamu:</strong> ${currentInputTranscript}</div>`;
+            }
+            if (currentOutputTranscript) {
+                html += `<div class="text-white"><strong class="text-xs uppercase tracking-wider text-amber-300">Konselor:</strong> ${currentOutputTranscript}</div>`;
+            }
+            if (html) {
+                textEl.className = "text-xs sm:text-sm text-left leading-relaxed";
+                textEl.innerHTML = html;
+                box.scrollTop = box.scrollHeight;
+            }
+        }
+
+        // Audio Helper Functions (Manual Base64 & PCM)
+        function createPcmBlob(float32Data) {
+            const len = float32Data.length;
+            const int16 = new Int16Array(len);
+            for (let i = 0; i < len; i++) {
+                const s = Math.max(-1, Math.min(1, float32Data[i]));
+                int16[i] = s < 0 ? s * 32768 : s * 32767;
+            }
+            return {
+                data: encodeBase64(new Uint8Array(int16.buffer)),
+                mimeType: 'audio/pcm;rate=16000'
+            };
+        }
+
+        function encodeBase64(bytes) {
+            let binary = '';
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        function decodeBase64(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        async function decodePcmAudioData(uint8Bytes, ctx, sampleRate, numChannels) {
+            const dataInt16 = new Int16Array(uint8Bytes.buffer);
+            const frameCount = dataInt16.length / numChannels;
+            const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
+
+            for (let channel = 0; channel < numChannels; channel++) {
+                const channelData = buffer.getChannelData(channel);
+                for (let i = 0; i < frameCount; i++) {
+                    channelData[i] = dataInt16[i * numChannels + channel] / 32768.0;
+                }
+            }
+            return buffer;
+        }
+    </script>
+</body>
+</html>
